@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fixed Point Iteration – Interactive Solver</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --primary: #1a1f5e;
+    --accent:  #4f8ef7;
+    --accent2: #00c9a7;
+    --light:   #f0f4ff;
+  }
+  body { background: var(--light); font-family: 'Segoe UI', sans-serif; }
+  .navbar { background: var(--primary); }
+  .navbar-brand { color: #fff !important; font-weight: 700; letter-spacing: .5px; }
+
+  .tab-bar { background: var(--primary); padding: 0 1rem; }
+  .tab-bar .nav-link {
+    color: rgba(255,255,255,.65); font-weight: 600;
+    border-radius: 0; padding: .75rem 1.4rem;
+    border-bottom: 3px solid transparent; transition: .2s;
+  }
+  .tab-bar .nav-link.active,
+  .tab-bar .nav-link:hover { color: #fff; border-bottom-color: var(--accent2); }
+
+  .card { border: none; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  .card-header { background: var(--primary); color: #fff; border-radius: 12px 12px 0 0 !important; font-weight: 700; font-size: .93rem; }
+
+  .ctrl-panel { background: #fff; border-radius: 12px; padding: 1.3rem; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  .ctrl-panel label { font-size: .82rem; font-weight: 600; color: #444; margin-bottom: 3px; display: block; }
+  .ctrl-panel input { border-radius: 8px; font-size: .9rem; }
+  .btn-run   { background: var(--accent); border: none; font-weight: 700; border-radius: 8px; padding: .5rem 1.4rem; }
+  .btn-run:hover { background: #2d6fd6; }
+  .btn-reset { background: #6c757d; border: none; font-weight: 600; border-radius: 8px; padding: .5rem 1.2rem; }
+
+  .formula-box {
+    background: #f0f4ff; border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: .7rem 1rem;
+    font-family: monospace; font-size: 1rem; color: var(--primary); margin-bottom: 1rem;
+  }
+
+  .iter-table thead th { background: var(--primary); color: #fff; font-size: .83rem; white-space: nowrap; position: sticky; top: 0; }
+  .iter-table tbody tr:hover { background: var(--light); }
+  .iter-table td { font-size: .83rem; }
+
+  canvas { max-height: 300px; }
+  .tab-content { padding-top: 1.5rem; }
+
+  .status-box {
+    border-radius: 10px; padding: .9rem 1rem; background: #fff;
+    box-shadow: 0 1px 6px rgba(0,0,0,.07); margin-top: .8rem; text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container-fluid">
+    <span class="navbar-brand">📐 Fixed Point Iteration – Interactive Solver</span>
+    <span class="text-white-50 small d-none d-md-block">Mahbubur Antor</span>
+  </div>
+</nav>
+
+<div class="tab-bar">
+  <ul class="nav" id="mainTabs">
+    <li class="nav-item"><a class="nav-link active" id="t-p1" href="#">Problem 1</a></li>
+    <li class="nav-item"><a class="nav-link"         id="t-p2" href="#">Problem 2</a></li>
+    <li class="nav-item"><a class="nav-link"         id="t-p3" href="#">Problem 3</a></li>
+  </ul>
+</div>
+
+<div class="container-fluid px-4 pb-5">
+<div class="tab-content">
+
+<!-- ══════════ PROBLEM 1 ══════════ -->
+<div id="tab-p1">
+  <div class="alert alert-primary py-2 mb-3">
+    <strong>Problem 1:</strong> Solve <code>f(x) = x³ − x − 1 = 0</code> on [1, 2] with x₀ = 1.5.
+    Rearranged: <code>g(x) = (x + 1)<sup>1/3</sup></code>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-3">
+      <div class="ctrl-panel">
+        <div class="formula-box">g(x) = (x + 1)<sup>1/3</sup></div>
+        <div class="mb-2">
+          <label>Initial Guess x₀</label>
+          <input type="number" id="p1-x0" class="form-control" value="1.5" step="0.1">
+        </div>
+        <div class="mb-3">
+          <label>Max Iterations</label>
+          <input type="number" id="p1-iter" class="form-control" value="20" min="1" max="100">
+        </div>
+        <button class="btn btn-run text-white w-100" onclick="solveP1()">▶ Run</button>
+        <button class="btn btn-reset text-white w-100 mt-2" onclick="resetP1()">↺ Reset</button>
+        <div id="p1-status"></div>
+      </div>
+    </div>
+    <div class="col-md-9">
+      <div class="card mb-3">
+        <div class="card-header">f(x) = x³ − x − 1 &nbsp;·&nbsp; Graph with Iterates</div>
+        <div class="card-body p-2"><canvas id="p1-chart-fx"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header">Iteration Table</div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:300px;overflow-y:auto;">
+            <table class="table table-sm table-hover table-bordered iter-table mb-0" id="p1-table">
+              <thead><tr><th>n</th><th>xₙ₋₁</th><th>xₙ = g(xₙ₋₁)</th><th>|xₙ − xₙ₋₁|</th><th>f(xₙ)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PROBLEM 2 ══════════ -->
+<div id="tab-p2" style="display:none">
+  <div class="alert alert-success py-2 mb-3">
+    <strong>Problem 2:</strong> Solve <code>f(x) = x − 2sin(x) = 0</code> near x₀ = 1.9, correct to 6 significant figures.
+    Rearranged: <code>g(x) = 2sin(x)</code>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-3">
+      <div class="ctrl-panel">
+        <div class="formula-box">g(x) = 2 sin(x)</div>
+        <div class="mb-2">
+          <label>Initial Guess x₀</label>
+          <input type="number" id="p2-x0" class="form-control" value="1.9" step="0.05">
+        </div>
+        <div class="mb-3">
+          <label>Max Iterations</label>
+          <input type="number" id="p2-iter" class="form-control" value="100" min="1" max="500">
+        </div>
+        <button class="btn btn-run text-white w-100" onclick="solveP2()">▶ Run</button>
+        <button class="btn btn-reset text-white w-100 mt-2" onclick="resetP2()">↺ Reset</button>
+        <div id="p2-status"></div>
+      </div>
+    </div>
+    <div class="col-md-9">
+      <div class="card mb-3">
+        <div class="card-header">f(x) = x − 2sin(x) &nbsp;·&nbsp; Graph with Iterates</div>
+        <div class="card-body p-2"><canvas id="p2-chart-fx"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header">Iteration Table</div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:300px;overflow-y:auto;">
+            <table class="table table-sm table-hover table-bordered iter-table mb-0" id="p2-table">
+              <thead><tr><th>n</th><th>xₙ₋₁</th><th>xₙ = g(xₙ₋₁)</th><th>|xₙ − xₙ₋₁|</th><th>f(xₙ)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PROBLEM 3 ══════════ -->
+<div id="tab-p3" style="display:none">
+  <div class="alert alert-warning py-2 mb-3">
+    <strong>Problem 3:</strong> Solve <code>f(x) = x + ln(x) − 2 = 0</code>.
+    Interval [1, 2] → x₀ = (1+2)/2 = 1.5. Rearranged: <code>g(x) = 2 − ln(x)</code>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-3">
+      <div class="ctrl-panel">
+        <div class="formula-box">g(x) = 2 − ln(x)</div>
+        <div class="mb-2">
+          <label>Initial Guess x₀</label>
+          <input type="number" id="p3-x0" class="form-control" value="1.5" step="0.05">
+        </div>
+        <div class="mb-3">
+          <label>Max Iterations</label>
+          <input type="number" id="p3-iter" class="form-control" value="100" min="1" max="500">
+        </div>
+        <button class="btn btn-run text-white w-100" onclick="solveP3()">▶ Run</button>
+        <button class="btn btn-reset text-white w-100 mt-2" onclick="resetP3()">↺ Reset</button>
+        <div id="p3-status"></div>
+      </div>
+    </div>
+    <div class="col-md-9">
+      <div class="card mb-3">
+        <div class="card-header">f(x) = x + ln(x) − 2 &nbsp;·&nbsp; Graph with Iterates</div>
+        <div class="card-body p-2"><canvas id="p3-chart-fx"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header">Iteration Table</div>
+        <div class="card-body p-0">
+          <div class="table-responsive" style="max-height:300px;overflow-y:auto;">
+            <table class="table table-sm table-hover table-bordered iter-table mb-0" id="p3-table">
+              <thead><tr><th>n</th><th>xₙ₋₁</th><th>xₙ = g(xₙ₋₁)</th><th>|xₙ − xₙ₋₁|</th><th>f(xₙ)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- tab-content -->
+</div><!-- container -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ── Tab switching ──────────────────────────────────────────
+const tabMap = { 'p1':'tab-p1', 'p2':'tab-p2', 'p3':'tab-p3' };
+document.querySelectorAll('.tab-bar .nav-link').forEach(link => {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    document.querySelectorAll('.tab-bar .nav-link').forEach(l => l.classList.remove('active'));
+    link.classList.add('active');
+    const key = link.id.replace('t-','');
+    Object.values(tabMap).forEach(id => document.getElementById(id).style.display = 'none');
+    document.getElementById(tabMap[key]).style.display = '';
+  });
+});
+
+// ── FPI Engine ─────────────────────────────────────────────
+// Iterates until error < tol OR maxIter reached (whichever comes first)
+function fpi(g, f, x0, maxIter, tol = 1e-7) {
+  const rows = [];
+  let x = x0;
+  for (let i = 1; i <= maxIter; i++) {
+    const xn = g(x);
+    const err = Math.abs(xn - x);
+    rows.push({ n: i, xprev: x, xn, err, fx: f(xn) });
+    x = xn;
+    if (err < tol) break;
+  }
+  return rows;
+}
+
+// ── Chart ──────────────────────────────────────────────────
+const charts = {};
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function linspace(a, b, n = 300) {
+  const arr = [], step = (b - a) / (n - 1);
+  for (let i = 0; i < n; i++) arr.push(a + i * step);
+  return arr;
+}
+
+function drawFx(canvasId, f, xmin, xmax, rows) {
+  destroyChart(canvasId);
+  const xs = linspace(xmin, xmax);
+  const root = rows[rows.length - 1].xn;
+
+  charts[canvasId] = new Chart(document.getElementById(canvasId), {
+    type: 'line',
+    data: {
+      datasets: [
+        {
+          label: 'f(x)',
+          data: xs.map(x => ({ x, y: f(x) })),
+          borderColor: '#4f8ef7', borderWidth: 2.5,
+          pointRadius: 0, tension: 0.4, fill: false
+        },
+        {
+          label: 'y = 0',
+          data: xs.map(x => ({ x, y: 0 })),
+          borderColor: '#bbb', borderWidth: 1.2,
+          pointRadius: 0, borderDash: [6, 4], fill: false
+        },
+        {
+          label: `Root ≈ ${root.toFixed(6)}`,
+          data: [{ x: root, y: 0 }],
+          type: 'scatter',
+          pointRadius: 10, pointBackgroundColor: '#dc3545',
+          pointBorderColor: '#fff', pointBorderWidth: 2
+        },
+        {
+          label: 'Iterates xₙ',
+          data: rows.map(r => ({ x: r.xn, y: f(r.xn) })),
+          type: 'scatter',
+          pointRadius: 4, pointBackgroundColor: '#00c9a7',
+          pointBorderColor: '#fff', pointBorderWidth: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      parsing: false,
+      plugins: { legend: { labels: { font: { size: 11 } } } },
+      scales: {
+        x: { type: 'linear', title: { display: true, text: 'x' }, grid: { color: '#eee' } },
+        y: { title: { display: true, text: 'f(x)' }, grid: { color: '#eee' } }
+      }
+    }
+  });
+}
+
+// ── Table ──────────────────────────────────────────────────
+function fillTable(tableId, rows) {
+  const tbody = document.querySelector(`#${tableId} tbody`);
+  tbody.innerHTML = '';
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    if (r.err < 1e-6) tr.classList.add('table-success');
+    tr.innerHTML = `
+      <td>${r.n}</td>
+      <td>${r.xprev.toFixed(7)}</td>
+      <td><strong>${r.xn.toFixed(7)}</strong></td>
+      <td>${r.err.toExponential(4)}</td>
+      <td>${r.fx.toExponential(4)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── Status ─────────────────────────────────────────────────
+function showStatus(statusId, rows) {
+  const last = rows[rows.length - 1];
+  const converged = last.err < 1e-6;
+  document.getElementById(statusId).innerHTML = `
+    <div class="status-box">
+      <span class="badge fs-6 px-3 py-2 ${converged ? 'bg-success' : 'bg-danger'}">
+        ${converged ? '✔ Converged' : '⚠ Not Converged'}
+      </span>
+      <div class="mt-2"><strong>Root ≈ ${last.xn.toFixed(7)}</strong></div>
+      <div class="text-muted small">
+        Iterations: ${rows.length} &nbsp;|&nbsp; Final error: ${last.err.toExponential(3)}
+      </div>
+    </div>`;
+}
+
+// ── Problem 1: g(x) = cbrt(x+1) ───────────────────────────
+function solveP1() {
+  const x0 = parseFloat(document.getElementById('p1-x0').value);
+  const n  = parseInt(document.getElementById('p1-iter').value);
+  const g = x => Math.cbrt(x + 1);
+  const f = x => x ** 3 - x - 1;
+  const rows = fpi(g, f, x0, n);
+  fillTable('p1-table', rows);
+  showStatus('p1-status', rows);
+  drawFx('p1-chart-fx', f, 0.5, 2.5, rows);
+}
+function resetP1() {
+  document.getElementById('p1-x0').value = '1.5';
+  document.getElementById('p1-iter').value = '20';
+  document.getElementById('p1-status').innerHTML = '';
+  destroyChart('p1-chart-fx');
+  document.querySelector('#p1-table tbody').innerHTML = '';
+}
+
+// ── Problem 2: g(x) = 2sin(x) ─────────────────────────────
+// This converges slowly (~0.65 factor per step); needs ~60+ iterations to hit 1e-7
+function solveP2() {
+  const x0 = parseFloat(document.getElementById('p2-x0').value);
+  const n  = parseInt(document.getElementById('p2-iter').value);
+  const g = x => 2 * Math.sin(x);
+  const f = x => x - 2 * Math.sin(x);
+  const rows = fpi(g, f, x0, n);
+  fillTable('p2-table', rows);
+  showStatus('p2-status', rows);
+  drawFx('p2-chart-fx', f, 0.5, 3.5, rows);
+}
+function resetP2() {
+  document.getElementById('p2-x0').value = '1.9';
+  document.getElementById('p2-iter').value = '100';
+  document.getElementById('p2-status').innerHTML = '';
+  destroyChart('p2-chart-fx');
+  document.querySelector('#p2-table tbody').innerHTML = '';
+}
+
+// ── Problem 3: g(x) = 2 − ln(x) ───────────────────────────
+// Also linearly convergent; needs ~50+ iterations
+function solveP3() {
+  const x0 = parseFloat(document.getElementById('p3-x0').value);
+  const n  = parseInt(document.getElementById('p3-iter').value);
+  const g = x => 2 - Math.log(x);
+  const f = x => x + Math.log(x) - 2;
+  const rows = fpi(g, f, x0, n);
+  fillTable('p3-table', rows);
+  showStatus('p3-status', rows);
+  drawFx('p3-chart-fx', f, 0.4, 3.5, rows);
+}
+function resetP3() {
+  document.getElementById('p3-x0').value = '1.5';
+  document.getElementById('p3-iter').value = '100';
+  document.getElementById('p3-status').innerHTML = '';
+  destroyChart('p3-chart-fx');
+  document.querySelector('#p3-table tbody').innerHTML = '';
+}
+</script>
+</body>
+</html>
